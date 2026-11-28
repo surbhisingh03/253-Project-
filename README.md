@@ -4,7 +4,7 @@ CMPE 253, San Jose State University, Fall 2026. Track A: governance audit and th
 
 Authors: Nirupam Narayana Maladi and Surbhi Singh.
 
-The audited detector is Ultralytics YOLOv5u-s (`yolov5su.pt`), fine-tuned for 30 epochs on the aligned half of the public HRIPCB dataset and then frozen. It is a reproducible research prototype. The paper does not claim that this checkpoint runs in a factory.
+The audited detector is Ultralytics YOLOv5u-s (`yolov5su.pt`), fine-tuned for 30 epochs on the aligned half of the public HRIPCB dataset and then frozen. It is a research prototype. The paper does not claim that this checkpoint runs in a factory.
 
 ## What is already measured
 
@@ -14,37 +14,46 @@ The numbers in `ieee_paper/final_paper.pdf`, the slides, and `results/` come fro
 - Clean test: precision 0.924, recall 0.897, F1 0.911, FNR 0.103, mAP@0.5 0.921, mAP@0.5:0.95 0.455, on 477 boxes
 - Nine perturbation families at three intensities, evaluated with the same checkpoint
 
-`train_or_load_model.py` retrains only when `runs/pcb_yolov5su/weights/best.pt` is absent. Leave that file in place to reproduce the reported metrics.
+The original fine-tuned checkpoint is not included in git. Re-running training produces a new checkpoint and does **not** reproduce the published numbers exactly. To evaluate the original model, obtain the original `best.pt` from the authors and place it in the new run's `runs/pcb_yolov5su/weights/` directory. Its original hash and dataset revision were not recorded, so independently verifying its identity is not currently possible.
 
-## Environment
+## Windows and NVIDIA GPU setup
 
-The recorded run used Python 3.14.5, PyTorch 2.15.0 (Metal), Ultralytics 8.4.216, OpenCV 5.1.0, and NumPy 2.5.5 on an Apple M4. CUDA was not available. See `results/environment.json`.
+The original results were recorded on an Apple M4, not on Windows; see `results/environment.json`. The following separate Windows environment uses Python 3.13 and CUDA 12.8 PyTorch wheels. It requires Git, an NVIDIA driver compatible with CUDA 12.8, and enough disk space for the dependencies, dataset, and generated images. The NVIDIA driver reported by `nvidia-smi` does not need to match the wheel's CUDA version exactly.
 
-```bash
-cd "/Users/surbhisingh/253 final proj"
-python3 -m venv .venv
-.venv/bin/pip install -r project/requirements.txt
+From PowerShell in this project folder:
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu128
+.\.venv\Scripts\python.exe -m pip install -r requirements-windows.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CUDA unavailable')"
 ```
 
-The IEEE PDF was built with the Tectonic binary at `project/.tools/tectonic`. A system `pdflatex` is not required.
+If CUDA is unavailable, stop and check the NVIDIA driver and CUDA-enabled PyTorch installation. Setting `PCB_DEVICE=cuda` below makes the scripts fail explicitly rather than silently using the CPU.
 
-## Reproduce
+## Run a separate Windows experiment
 
-```bash
-cd "/Users/surbhisingh/253 final proj/project"
-../.venv/bin/python src/download_dataset.py
-../.venv/bin/python src/prepare_dataset.py
-../.venv/bin/python src/train_or_load_model.py
-../.venv/bin/python src/evaluate_baseline.py
-../.venv/bin/python src/generate_perturbations.py
-../.venv/bin/python src/evaluate_perturbations.py
-../.venv/bin/python src/generate_risk_tables.py
-../.venv/bin/python src/generate_figures.py
-../.venv/bin/python src/build_presentation.py
-cd ieee_paper && ../.tools/tectonic main.tex && cp -f main.pdf final_paper.pdf
+Set these variables in **each new PowerShell session**. The output directory keeps generated data, weights, CSVs, and figures separate from the published results. Dataset preparation replaces the output directory's `data/yolo`; perturbation generation replaces its `data/perturbed`. Do not point it at a directory containing data you need to retain.
+
+```powershell
+$env:PCB_AUDIT_OUTPUT_ROOT = Join-Path (Get-Location) '.local-run'
+$env:PCB_DEVICE = 'cuda'
+.\.venv\Scripts\python.exe src\download_dataset.py
+.\.venv\Scripts\python.exe src\prepare_dataset.py
+.\.venv\Scripts\python.exe src\train_or_load_model.py
+.\.venv\Scripts\python.exe src\evaluate_baseline.py
+.\.venv\Scripts\python.exe src\generate_perturbations.py
+.\.venv\Scripts\python.exe src\evaluate_perturbations.py
+.\.venv\Scripts\python.exe src\generate_risk_tables.py
+.\.venv\Scripts\python.exe src\generate_figures.py
 ```
 
-`download_dataset.py` clones https://github.com/Ironbrotherstyle/PCB-DATASET into `data/raw/`. Images, YOLO labels, perturbed copies, and `*.pt` weights are gitignored.
+Run each command only after the previous one succeeds. Training may take substantial GPU time. The downloader checks out dataset revision `a5769f5cf25ea23101ade6d82ce88d6bd329f435`; this revision is pinned for **future** runs, not verified as the revision used in the original paper. It refuses to overwrite an existing incompatible or modified checkout. Images and weights are not committed.
+
+The training script reuses an existing `runs/pcb_yolov5su/weights/best.pt`; otherwise it trains a new model. Its new `results/environment.json` records installed dependencies, GPU, dataset revision, and checkpoint SHA-256. A new training run also saves this record as `runs/pcb_yolov5su/training_environment.json`, which is not overwritten when the checkpoint is reused. Compare its checkpoint hash with the current one before associating it with a checkpoint; externally supplied weights may not have a training record. For reused weights, requested training settings in `results/environment.json` are not proof of how those weights were trained. Randomness, GPU kernels, and different software versions can change results even with the same seed. Archive the run directory and checkpoint together.
+
+The paper and presentation contain text and numbers from the original experiment. They are **not** automatically updated for a Windows run; do not rebuild them as though they describe new results. Update the narrative and verify all figures and tables before publishing a new report. The Windows dependency file pins direct dependencies, but transitive versions can change; archive the environment record for an exact inventory.
 
 ## Dataset note
 

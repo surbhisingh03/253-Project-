@@ -1,6 +1,17 @@
 # Final quality-control report
 
-Date of this check: 21 November 2026. The paper and slides describe the run that is already on disk. No metric in the paper was typed in ahead of the CSV that produced it.
+## Windows reproducibility update
+
+The original experiment and the findings below are unchanged. The original fine-tuned checkpoint and dataset revision were not preserved in this checkout, so the exact reported metrics cannot be independently regenerated from it. A new Windows run can use the separate-output procedure in `README.md`, with pinned direct dependencies and dataset revision, explicit CUDA selection, and a recorded checkpoint hash and dependency inventory. This pins a revision for future work; it does not establish which dataset revision was used originally. A newly trained Windows checkpoint and its measurements must be reported separately from the original Apple M4 run.
+
+Windows validation on 28 November 2026:
+
+- Python 3.13.5, PyTorch 2.8.0 with CUDA 12.8, and an NVIDIA GeForce RTX 4070 passed `pip check` and a CUDA tensor computation.
+- The pinned dataset downloaded and prepared successfully: 693 annotated images, 2,953 boxes, and a 483/102/108 split matching the recorded image assignments and selected metadata.
+- A temporary two-image-per-split, one-epoch CUDA smoke test completed training and baseline inference. Its checkpoint hash and reuse were verified; these smoke-test measurements are not experimental results. Four focused reproducibility tests passed.
+- The updated nine-page paper was rebuilt; the changed limitation text on pages 2 and 8 was visually inspected. The complete Windows experiment, including the perturbation pipeline, has not been run.
+
+The following checks are the historical 21 November 2026 review. The paper and slides describe the original run on disk. No metric in the paper was typed in ahead of the CSV that produced it.
 
 ## Proposal coverage
 
@@ -45,7 +56,7 @@ Every `\cite` key in `main.tex` is in `references.bib`. The compiled PDF has ref
 
 ## Paper layout
 
-`ieee_paper/final_paper.pdf` is 9 letter pages, compiled with Tectonic from `main.tex`. All nine pages were rendered and read.
+The original `ieee_paper/final_paper.pdf` was 9 letter pages, compiled with Tectonic from `main.tex`. All nine original pages were rendered and read. The updated PDF was rebuilt and the changed pages were inspected as noted above.
 
 Checked and acceptable:
 

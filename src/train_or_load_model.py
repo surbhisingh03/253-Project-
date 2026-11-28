@@ -7,9 +7,13 @@ Test images, including every later perturbation, are not used for training.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import platform
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 from config import (
@@ -21,6 +25,7 @@ from config import (
     MODEL_WEIGHTS_NAME,
     NMS_IOU,
     RESULTS,
+    RAW,
     RUNS,
     YOLO_DIR,
 )
@@ -29,11 +34,32 @@ from config import (
 def select_device() -> str:
     import torch
 
+    requested = os.environ.get("PCB_DEVICE", "auto").lower()
+    if requested not in {"auto", "cuda", "mps", "cpu"}:
+        raise ValueError(f"Unsupported PCB_DEVICE: {requested}")
+    if requested == "cuda":
+        if not torch.cuda.is_available():
+            raise RuntimeError("PCB_DEVICE=cuda but CUDA is unavailable in this PyTorch installation.")
+        return "cuda:0"
+    if requested == "mps":
+        if not torch.backends.mps.is_available():
+            raise RuntimeError("PCB_DEVICE=mps but MPS is unavailable.")
+        return "mps"
+    if requested == "cpu":
+        return "cpu"
     if torch.backends.mps.is_available():
         return "mps"
     if torch.cuda.is_available():
         return "cuda:0"
     return "cpu"
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as file:
+        for chunk in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def environment_record(device: str) -> dict:
@@ -49,6 +75,8 @@ def environment_record(device: str) -> dict:
         "torch": torch.__version__,
         "torch_mps": bool(torch.backends.mps.is_available()),
         "torch_cuda": bool(torch.cuda.is_available()),
+        "torch_cuda_version": torch.version.cuda,
+        "gpu_name": torch.cuda.get_device_name(0) if device.startswith("cuda") else None,
         "ultralytics": ultralytics.__version__,
         "opencv": cv2.__version__,
         "numpy": numpy.__version__,
@@ -79,7 +107,8 @@ def main() -> int:
     run_dir = RUNS / "pcb_yolov5su"
     weights = run_dir / "weights" / "best.pt"
 
-    if weights.exists():
+    reused = weights.exists()
+    if reused:
         print(f"Using existing fine-tuned weights at {weights}")
     else:
         model = YOLO(MODEL_WEIGHTS_NAME)
@@ -113,8 +142,32 @@ def main() -> int:
     shutil.copy2(weights, best_link)
     record["checkpoint"] = str(best_link.resolve())
     record["source_checkpoint"] = str(weights.resolve())
-    record["status"] = "trained_or_loaded"
-    (RESULTS / "environment.json").write_text(json.dumps(record, indent=2))
+    record["checkpoint_sha256"] = sha256_file(best_link)
+    record["status"] = "loaded_existing" if reused else "trained"
+    record["batch_used_for_training"] = None if reused else batch
+    split_manifest = RESULTS / "split_manifest.csv"
+    record["split_manifest_sha256"] = sha256_file(split_manifest) if split_manifest.exists() else None
+    dataset_dir = RAW / "PCB-DATASET"
+    if (dataset_dir / ".git").exists():
+        record["dataset_revision"] = subprocess.run(
+            ["git", "-C", str(dataset_dir), "rev-parse", "HEAD"],
+            check=True, capture_output=True, text=True,
+        ).stdout.strip()
+        record["dataset_has_local_changes"] = bool(subprocess.run(
+            ["git", "-C", str(dataset_dir), "status", "--porcelain"],
+            check=True, capture_output=True, text=True,
+        ).stdout.strip())
+    else:
+        record["dataset_revision"] = None
+        record["dataset_has_local_changes"] = None
+    record["dependency_versions"] = subprocess.run(
+        [sys.executable, "-m", "pip", "freeze"],
+        check=True, capture_output=True, text=True,
+    ).stdout.splitlines()
+    serialized_record = json.dumps(record, indent=2)
+    if not reused:
+        (run_dir / "training_environment.json").write_text(serialized_record)
+    (RESULTS / "environment.json").write_text(serialized_record)
     print(json.dumps(record, indent=2))
     return 0
 

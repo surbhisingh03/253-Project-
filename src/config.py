@@ -10,15 +10,16 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data"
+OUTPUT_ROOT = Path(os.environ.get("PCB_AUDIT_OUTPUT_ROOT", str(ROOT))).resolve()
+DATA = OUTPUT_ROOT / "data"
 RAW = DATA / "raw"
 YOLO_DIR = DATA / "yolo"
 PERTURBED = DATA / "perturbed"
-RESULTS = ROOT / "results"
-FIGURES = ROOT / "figures"
-TABLES = ROOT / "tables"
-RESEARCH = ROOT / "research"
-RUNS = ROOT / "runs"
+RESULTS = OUTPUT_ROOT / "results"
+FIGURES = OUTPUT_ROOT / "figures"
+TABLES = OUTPUT_ROOT / "tables"
+RESEARCH = OUTPUT_ROOT / "research"
+RUNS = OUTPUT_ROOT / "runs"
 
 SEED = 253
 TRAIN_RATIO = 0.70

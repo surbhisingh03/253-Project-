@@ -13,12 +13,13 @@ The journal paper states that HRIPCB has 1,386 images: 693 aligned defect images
 | `rotation/` | 693 rotated images and angle text files. Excluded, because this checkout does not provide transformed boxes. |
 | `PCB_USED/` | 10 template images. Not used as detection samples. |
 
-`prepare_dataset.py` writes a YOLO split under `data/yolo/` with seed 253 and a 70/15/15 stratified split. Perturbed test images are written under `data/perturbed/` and are never added to the training split.
+`prepare_dataset.py` writes a YOLO split under `data/yolo/` with seed 253 and a 70/15/15 stratified split. Perturbed test images are written under `data/perturbed/` and are never added to the training split. Set `PCB_AUDIT_OUTPUT_ROOT` as described in the project README to keep these generated directories separate from the original results.
 
 ## Provenance
 
 - Journal: Huang, Wei, Zhang, and Liu, DOI 10.1049/joe.2019.1183.
 - Preprint cited by the course proposal: arXiv:1901.08204.
 - Distribution: https://github.com/Ironbrotherstyle/PCB-DATASET
+- Future downloads pin revision `a5769f5cf25ea23101ade6d82ce88d6bd329f435`; the original run's revision was not recorded.
 
 The authors state that the dataset is freely available. The journal article is CC BY 3.0. Do not claim a factory deployment from these files.
