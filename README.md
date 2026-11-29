@@ -59,7 +59,7 @@ The paper retains the original experiment and separately describes the completed
 
 The original random split puts examples from each board template in multiple splits. The optional experiment below instead groups images by their filename's two-digit board prefix, checked against `PCB_USED` template filenames. It holds entire templates out of training and validation. With seed 253 and the pinned dataset, training uses seven templates, validation one, and test two; this is one split, not evidence of performance on all unseen boards.
 
-Use a **fresh** output root. Before training, one deterministic Gaussian-noise copy (sigma 10 or 25, in original-image pixel units) is made for every training image; validation and test images are untouched. Training also samples rotations up to 12 degrees. This changes both the split and augmentation, so its metrics cannot establish an improvement over the original random-split experiment. A fair augmentation comparison requires a separately trained unaugmented model on the same board split.
+Use a **fresh** output root. Before training, one deterministic Gaussian-noise copy (sigma 10 or 25, in original-image pixel units) is made for every training image; validation and test images are untouched during training. Training also samples rotations up to 12 degrees. This changes both the split and augmentation, so its metrics are not directly comparable to the original random-split experiment. A same-split control has also been trained; see `FINAL_QA_REPORT.md` for the comparison and its limits.
 
 ```powershell
 $env:PCB_AUDIT_OUTPUT_ROOT = Join-Path (Get-Location) '.local-run\board-generalization'
@@ -80,6 +80,17 @@ $env:PCB_PERTURBATIONS = 'gaussian_noise,rotation'
 Run each command only after the previous one succeeds. The perturbation filter evaluates the two targeted families at all three existing levels; omit it to run all nine families. Generation replaces the output root's `data/perturbed`. The augmentation manifest records each copy and noise level and is hashed in the training environment record. Noise generation refuses to run again in the same output root; use a fresh root for another run. Training reuses existing weights, so a new experiment also needs a fresh root. Unset `PCB_SPLIT`, `PCB_ROTATION_DEGREES`, and `PCB_PERTURBATIONS` to return to the original defaults.
 
 The uncertainty script writes `results/recall_degradation_uncertainty.csv` under the output root. It estimates 95% percentile intervals for the paired change in pooled recall using 10,000 image-bootstrap samples with seed 253. Board stratification resamples within each fixed test board; it does not measure between-board or training-run uncertainty, and shared board structure can make intervals too narrow. Omit `--stratify-by-board` for an unstratified image bootstrap on an image-level split. See `FINAL_QA_REPORT.md` for the limitations and the completed board-held-out results.
+
+For the same-split control, use another fresh output root, prepare with `PCB_SPLIT=board`, omit `augment_training_noise.py`, and set `PCB_ROTATION_DEGREES=0`. The control still uses Ultralytics' other default training augmentations. Use the same pretrained `yolov5su.pt`, training settings, and identical held-out perturbation image and label files for both runs; the augmented recipe contains twice as many training images per epoch. After evaluating both runs, compare them with:
+
+```powershell
+.\.venv\Scripts\python.exe src\compare_board_models.py `
+  --control-root .local-run\board-generalization-control `
+  --augmented-root .local-run\board-generalization `
+  --output tables\board_generalization_model_comparison.csv
+```
+
+The comparison verifies split manifests, paired counts, and SHA-256 hashes of the test images and labels; it does not independently verify which files were used in a past evaluation. The output path is overwritten. As with the individual-run intervals, the between-model intervals are conditional on the fixed boards and checkpoints, not estimates of between-board or training-run variation.
 
 ## Dataset note
 

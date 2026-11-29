@@ -35,7 +35,27 @@ These intervals are conditional on the two selected boards, this fixed checkpoin
 
 Clean recall was 0.875 on board 11 and 0.960 on board 12. Clean missing-hole precision was 0.439 (100 true positives, 128 false positives), and mouse-bite recall was 0.820 (82 of 100 boxes found). Noise at sigma 40 still substantially reduced recall. These results suggest remaining robustness and false-alarm risks; the two held-out boards do not support broad population claims.
 
-Because both the split and augmentation differ from the original audit, these figures cannot establish that augmentation improved generalization. A controlled comparison needs a separately trained unaugmented model with the same board split and training budget, followed by the same frozen evaluation. No such control was trained in this experiment. Only the noise and rotation perturbation families were evaluated.
+Because both the split and augmentation differ from the original audit, the original audit is not a suitable control. Only the noise and rotation perturbation families were evaluated.
+
+## Same-split control comparison, 28 November 2026
+
+The control used the same board split, original images and labels, initial pretrained checkpoint, seed, batch size and requested 30 epochs. It used 513 original training images, no added noisy copies and zero rotation augmentation; Ultralytics' other default training augmentations remained enabled. It completed 30 epochs. The augmented run used 1,026 training images and stopped at epoch 29, so it had more training batches per epoch. This is a comparison of the complete recipes, not an equal-compute ablation or an estimate of noise and rotation augmentation separately. Both selected checkpoints on the same validation board.
+
+The clean and six perturbed test-image and label files were verified byte-identical across runs. Both models used the same 120 images and 606 boxes at the same operating point. The control checkpoint SHA-256 is `6fffb2100aefca30e4d7b3cf899f57e4d690e13d59e42bec07a523ef30743a53`; its local run is `.local-run/board-generalization-control/`. Model weights and data remain untracked.
+
+| Condition | Control recall | Augmented recall | Difference, pp (95% interval) |
+| --- | ---: | ---: | ---: |
+| Clean | 0.944 | 0.917 | -2.64 (-4.92 to -0.50) |
+| Gaussian noise, sigma 10 | 0.848 | 0.904 | +5.61 (+2.31 to +9.14) |
+| Gaussian noise, sigma 25 | 0.145 | 0.781 | +63.53 (+58.65 to +68.42) |
+| Gaussian noise, sigma 40 | 0.030 | 0.470 | +44.06 (+38.44 to +49.75) |
+| Rotation, 3 degrees | 0.952 | 0.936 | -1.65 (-3.45 to 0.00) |
+| Rotation, 7 degrees | 0.903 | 0.942 | +3.96 (+1.97 to +6.10) |
+| Rotation, 12 degrees | 0.789 | 0.921 | +13.20 (+9.33 to +17.19) |
+
+Differences are augmented minus control recall in percentage points. The intervals use the same 10,000 paired, board-stratified image-bootstrap replicates and the same limitations described above: they do not capture variation across boards or training runs, and within-board dependence may make them too narrow. The full comparison, including precision and mAP, is `tables/board_generalization_model_comparison.csv`.
+
+The augmented recipe had lower clean recall but higher clean precision (0.728 versus 0.532) and mAP@0.5 (0.933 versus 0.878). It had fewer clean false positives (208 versus 504) but more false negatives (50 versus 34). On these two boards the augmented recipe performed substantially better under moderate and strong noise and 12-degree rotation; strong noise still caused misses. Because there is one training run per recipe, only two test templates, different numbers of training batches, and no separate noise-only or rotation-only runs, these results do not prove which change caused the difference or that it will generalize to other boards.
 
 The following checks are the historical 21 November 2026 review of the original experiment. The paper now also includes separately labeled Windows follow-up sections; the slides still describe the original run. No metric in the paper was typed in ahead of the CSV that produced it.
 

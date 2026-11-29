@@ -27,7 +27,7 @@ Email: \{nirupamnarayana.maladi, surbhi.singh\}@sjsu.edu}
 \begin{abstract}
 A high score on clean printed-circuit-board (PCB) images does not by itself say whether an inspection model will still find defects when the image changes. This paper audits a documented Ultralytics YOLOv5u-s detector that was fine-tuned on the aligned half of the public HRIPCB dataset and then frozen. On 108 unmodified test images containing 477 defects, the operating point is precision 0.924, recall 0.897, and mAP@0.5 of 0.921. The same checkpoint is much less stable under two of the nine controlled conditions: Gaussian noise with standard deviation 25 lowers recall to 0.241, and a gray rectangle covering 55 percent of each defect-box side lowers recall to 0.036. A 12-degree rotation lowers recall to 0.672. Brightness, contrast, blur kernels up to 15 pixels, JPEG compression, illumination gradients, and mild scaling do not produce a comparable drop on these multi-megapixel images. Misses, rather than class swaps, are the dominant failure. The measurements are mapped to MITRE ATLAS techniques and to a NIST AI RMF control plan. The fine-tuned checkpoint is a research prototype, not a model observed in a factory.
 
-A separate Windows experiment holds out two board templates and uses noise and rotation augmentation. Its results cannot be directly attributed to augmentation without a same-split control.
+A separate Windows experiment holds out two board templates and compares noise and rotation augmentation with a same-split control. The augmented recipe improves recall under the stronger tested noise and rotation, but the training budgets in batches differ.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -253,7 +253,35 @@ Rotation $12^\circ$ & 0.921 & $+0.33$ & $[-1.98, +2.64]$ \\
 
 Change is perturbed minus clean pooled recall in percentage points; negative values mean degradation. Intervals are the 2.5th and 97.5th percentiles of 10{,}000 paired image-bootstrap replicates with seed 253. Within each test board, images are sampled with replacement while retaining its image count, and each clean image is paired with its corresponding perturbation. Recall is recomputed from pooled true-positive and ground-truth counts in each replicate. The estimates are in \texttt{tables/board\_generalization\_recall\_uncertainty.csv}.
 
-These intervals are conditional on the two test boards, the fixed checkpoint, split, perturbation realization, and evaluation procedure. Images sharing a board are correlated, so image resampling may understate uncertainty. The intervals do not capture variation across new boards, training runs, or independently sampled datasets, and do not provide simultaneous coverage across conditions. Only noise and rotation were evaluated in this follow-up. Since the original and new experiments differ in both split and augmentation, the results do not establish that augmentation improved generalization. That claim requires an unaugmented model trained and evaluated on the same board split; no such control was run.
+These intervals are conditional on the two test boards, the fixed checkpoint, split, perturbation realization, and evaluation procedure. Images sharing a board are correlated, so image resampling may understate uncertainty. The intervals do not capture variation across new boards, training runs, or independently sampled datasets, and do not provide simultaneous coverage across conditions. Only noise and rotation were evaluated in this follow-up.
+
+\subsection{Same-Split Control Comparison}
+A separate control used the same original training, validation, and test images, pretrained weights, seed, batch size, and 30 requested epochs. It used no added noisy copies and zero rotation augmentation, but retained Ultralytics' other default augmentations. The control completed all 30 epochs; the augmented run stopped after 29. The control had 513 training images versus 1{,}026 for the augmented recipe, so the numbers of training batches differ. Both checkpoints were selected using the same validation board. Clean and perturbed evaluation images and labels were verified byte-identical across the two runs.
+
+\begin{table}[t]
+\caption{Same-split control and augmented recall}
+\label{tab:comparison}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrr}
+\toprule
+Condition & Control & Augmented & Difference, pp (95\% interval) \\
+\midrule
+Clean & 0.944 & 0.917 & $-2.64\;[-4.92,-0.50]$ \\
+Noise $\sigma=10$ & 0.848 & 0.904 & $+5.61\;[+2.31,+9.14]$ \\
+Noise $\sigma=25$ & 0.145 & 0.781 & $+63.53\;[+58.65,+68.42]$ \\
+Noise $\sigma=40$ & 0.030 & 0.470 & $+44.06\;[+38.44,+49.75]$ \\
+Rotation $3^\circ$ & 0.952 & 0.936 & $-1.65\;[-3.45,0.00]$ \\
+Rotation $7^\circ$ & 0.903 & 0.942 & $+3.96\;[+1.97,+6.10]$ \\
+Rotation $12^\circ$ & 0.789 & 0.921 & $+13.20\;[+9.33,+17.19]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:comparison} reports augmented minus control recall in percentage points, with the same paired, board-stratified image-bootstrap method and limitations described above. The augmented recipe has lower clean recall, but higher clean precision (0.728 versus 0.532) and mAP@0.5 (0.933 versus 0.878). It produces 208 versus 504 clean false positives, and 50 versus 34 clean false negatives. The augmented recipe performs better at sigma-25 and sigma-40 noise and 12-degree rotation on these test images, although its recall under sigma-40 noise remains 0.470.
+
+The comparison is between complete training recipes, not an equal-compute ablation: added noisy images change the number of batches, and noise and rotation were changed together. One checkpoint per recipe and two test boards cannot establish how either change would behave across training seeds or unseen board populations. The full comparison is in \texttt{tables/board\_generalization\_model\_comparison.csv}.
 
 \section{MITRE ATLAS Threat Mapping}
 \label{sec:atlas}
@@ -348,12 +376,12 @@ The images are synthesized research images \cite{huang2020hripcb}. They do not r
 The work used a public dataset, offline, on copies of the test images. It does not provide a procedure for hiding defects on a production line, for optimizing a physical patch, or for altering another organization's model. The gray rectangle is a laboratory probe. Using it, or the noise script, against a system the evaluator does not own would be outside this authorization.
 
 \section{Future Work}
-A next audit would add the rotated HRIPCB images only after the boxes are transformed with the published angles, test blur after letterboxing, and compare this checkpoint with an anchor-based YOLOv5s trained in the original repository \cite{jocher2020yolov5}. A physical trial needs a camera, a fixture, and permission from the line owner. It is not a substitute for the controls in Section~\ref{sec:controls}. For the follow-up, train an unaugmented control on the same board split, repeat across more board splits and training seeds, and investigate per-class noise augmentation; the present follow-up did not use per-class noise augmentation.
+A next audit would add the rotated HRIPCB images only after the boxes are transformed with the published angles, test blur after letterboxing, and compare this checkpoint with an anchor-based YOLOv5s trained in the original repository \cite{jocher2020yolov5}. A physical trial needs a camera, a fixture, and permission from the line owner. It is not a substitute for the controls in Section~\ref{sec:controls}. For the follow-up, repeat across more board splits and training seeds, use an equal-compute control, and test noise and rotation separately; the present follow-up did not use per-class noise augmentation.
 
 \section{Conclusion}
 The frozen YOLOv5u-s prototype finds 89.7 percent of the 477 defects on clean HRIPCB test images and reaches mAP@0.5 of 0.921. That benchmark does not survive strong additive noise, a gray cover on the defect, or a rotation of about 7 to 12 degrees. It does survive the tested brightness, contrast, illumination, JPEG, mild blur, and mild scale changes, with the caveat that aggressive scaling pushes defects out of the frame. Class swaps are uncommon. The governance implication is specific. An organization that auto-accepts boards from this class of detector needs a noise and geometry gate, a hold rule when the defect region is obstructed, per-class miss monitoring, signed weights, and a person on the low-confidence path. Clean accuracy is the starting measurement, not the release decision.
 
-The separate board-held-out run gives an initial view of two unseen templates, but its noise and rotation augmentation has not been compared with a same-split control. Its intervals describe only within-board image resampling, not population-wide generalization.
+The separate board-held-out comparison favors the augmented recipe under stronger tested noise and rotation, but the clean recall trade-off and unequal training batches matter. Its intervals describe only within-board image resampling, not population-wide generalization.
 
 \FloatBarrier
 \bibliographystyle{IEEEtran}
