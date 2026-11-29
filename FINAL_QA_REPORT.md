@@ -57,7 +57,7 @@ Differences are augmented minus control recall in percentage points. The interva
 
 The augmented recipe had lower clean recall but higher clean precision (0.728 versus 0.532) and mAP@0.5 (0.933 versus 0.878). It had fewer clean false positives (208 versus 504) but more false negatives (50 versus 34). On these two boards the augmented recipe performed substantially better under moderate and strong noise and 12-degree rotation; strong noise still caused misses. Because there is one training run per recipe, only two test templates, different numbers of training batches, and no separate noise-only or rotation-only runs, these results do not prove which change caused the difference or that it will generalize to other boards.
 
-The following checks are the historical 21 November 2026 review of the original experiment. The paper now also includes separately labeled Windows follow-up sections; the slides still describe the original run. No metric in the paper was typed in ahead of the CSV that produced it.
+The following checks are the historical 21 November 2026 review of the original experiment. The paper and the last three slides now also include separately labeled Windows follow-up results. No metric in the paper was typed in ahead of the CSV that produced it.
 
 ## Proposal coverage
 
@@ -120,7 +120,7 @@ Remaining layout notes:
 
 ## Slides
 
-`presentation/final_presentation.pptx` has 17 slides: the 16-slide narrative plus the required references slide. Speaker notes are in the file and in `presentation/speaker_notes.md`.
+The historical review described a 17-slide deck. The current `presentation/final_presentation.pptx` has 15 original slides followed by three Windows follow-up slides. Speaker notes are in `presentation/speaker_notes.md`. On 29 November 2026, the three new slides were rendered and visually inspected in PowerPoint; the original slide package parts and existing notes were preserved.
 
 A geometry pass confirmed that no shape extends past the 13.333 by 7.5 inch slide. Body bullets are 26–28 pt. The ATLAS table is 18 pt and the references slide is 20 pt so the rows fit. Charts on slides 11 and 12 are native PowerPoint charts, so the values can be edited. PCB crops are the HRIPCB test image and the three-panel comparison.
 

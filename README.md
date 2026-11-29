@@ -8,7 +8,7 @@ The audited detector is Ultralytics YOLOv5u-s (`yolov5su.pt`), fine-tuned for 30
 
 ## What is already measured
 
-The numbers in `ieee_paper/final_paper.pdf`, the slides, and `results/` come from one completed run:
+The original audit numbers in `ieee_paper/final_paper.pdf`, the original slides, and `results/` come from one completed run:
 
 - 693 aligned images, 2,953 boxes, split 483 / 102 / 108 with seed 253
 - Clean test: precision 0.924, recall 0.897, F1 0.911, FNR 0.103, mAP@0.5 0.921, mAP@0.5:0.95 0.455, on 477 boxes
@@ -53,7 +53,7 @@ Run each command only after the previous one succeeds. Training may take substan
 
 The training script reuses an existing `runs/pcb_yolov5su/weights/best.pt`; otherwise it trains a new model. Its new `results/environment.json` records installed dependencies, GPU, dataset revision, and checkpoint SHA-256. A new training run also saves this record as `runs/pcb_yolov5su/training_environment.json`, which is not overwritten when the checkpoint is reused. Compare its checkpoint hash with the current one before associating it with a checkpoint; externally supplied weights may not have a training record. For reused weights, requested training settings in `results/environment.json` are not proof of how those weights were trained. Randomness, GPU kernels, and different software versions can change results even with the same seed. Archive the run directory and checkpoint together.
 
-The paper retains the original experiment and separately describes the completed board-held-out Windows follow-up; the presentation describes the original experiment. Neither is **automatically** updated for another run. Update the narrative and verify all figures and tables before publishing new results. The Windows dependency file pins direct dependencies, but transitive versions can change; archive the environment record for an exact inventory.
+The paper and presentation retain the original experiment and separately describe the completed board-held-out Windows follow-up. Neither is **automatically** updated for another run. The presentation builder recreates the original deck and would overwrite the added follow-up slides and notes; do not run it on the updated presentation without preserving them. Update the narrative and verify all figures and tables before publishing new results. The Windows dependency file pins direct dependencies, but transitive versions can change; archive the environment record for an exact inventory.
 
 ## Board-held-out robustness experiment
 
@@ -103,8 +103,8 @@ HRIPCB and DeepPCB are different collections. This audit uses the aligned HRIPCB
 | `ieee_paper/final_paper.pdf` | IEEE conference paper |
 | `ieee_paper/main.tex` | Editable source |
 | `ieee_paper/references.bib` | Bibliography |
-| `presentation/final_presentation.pptx` | 16 narrative slides plus a references slide |
-| `presentation/speaker_notes.md` | Notes copied from the deck |
+| `presentation/final_presentation.pptx` | 15 original slides and three follow-up slides |
+| `presentation/speaker_notes.md` | Separate speaker script for all slides |
 | `src/` | Dataset, training, evaluation, figures, risk tables, slides |
 | `results/` | Measured CSVs |
 | `figures/` | Charts and example crops |

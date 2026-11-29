@@ -121,3 +121,27 @@ What I should say: I would not turn automatic accept on for this checkpoint. Cle
 Why it matters: It is the decision the audit was for.
 Transition: Stop. Take questions on the noise curve, the cover, or the factory limitation.
 Source: results/perturbation_per_class.csv for the per-class noise bar. NIST AI RMF Playbook, nist.gov.
+
+## Slide 16 — Follow-up: reproducibility and unseen boards
+
+What the slide shows: a separate Windows GPU workflow and a split that keeps board templates apart.
+What I should say: After the original audit, we set up a reproducible Windows workflow on an RTX 4070. We pinned a dataset revision for future runs, isolated the outputs, and recorded hashes and the software environment. The original fine-tuned weights and dataset revision were not saved, so this is a new experiment, not an exact reproduction of the original results. We grouped images by board-template prefix: seven templates for training, one for validation, and two held out for testing. Those two test boards contain 120 images and 606 annotated defects.
+Why it matters: The original image split included examples from the same board templates in multiple splits. Holding templates out gives us a more demanding, though still limited, test on unseen boards.
+Transition: We trained two models on that same board split and compared them on exactly the same images.
+Source: FINAL_QA_REPORT.md, Windows reproducibility update and board-held-out robustness experiment.
+
+## Slide 17 — Same boards: augmented recipe under stress
+
+What the slide shows: control and augmented-model recall on clean images, moderate noise, and a 12-degree rotation.
+What I should say: The control used the original training images, with no added noisy copies and no rotation augmentation; it still used the other default Ultralytics augmentations. For the augmented model, we added one noisy copy per training image and sampled rotations up to 12 degrees. Both models used the same starting weights, board split, validation board, and held-out test images. Clean recall was 94.4 percent for the control and 91.7 percent for the augmented model. Under noise with sigma 25, recall was 14.5 percent versus 78.1 percent; at 12 degrees, it was 78.9 percent versus 92.1 percent. Clean precision was 53.2 percent for the control and 72.8 percent for the augmented model. The augmented run had more images and training batches, so this compares whole training recipes, not augmentation alone at equal compute.
+Why it matters: The augmented recipe was more robust in these tested conditions, but the control found slightly more clean defects. Precision also matters because false alarms create review work.
+Transition: We quantified the differences and should be clear about the limits of that uncertainty.
+Source: tables/board_generalization_model_comparison.csv and FINAL_QA_REPORT.md, same-split control comparison.
+
+## Slide 18 — What the comparison can—and cannot—show
+
+What the slide shows: paired recall differences with intervals, important limitations, and next steps.
+What I should say: The augmented-minus-control recall difference was plus 63.5 percentage points for sigma-25 noise, with a 95 percent interval of plus 58.6 to plus 68.4 points. At 12 degrees it was plus 13.2 points, with an interval of plus 9.3 to plus 17.2 points. We used 10,000 paired image-bootstrap replicates, sampling images within each of the two test boards. These intervals are conditional on these boards and the two trained checkpoints; they do not capture variation across new boards or training runs, and within-board correlation may make them too narrow. The models also had different numbers of training batches, and noise and rotation were changed together. We cannot isolate which change caused the observed differences or claim population-wide generalization.
+Why it matters: The follow-up provides useful evidence for these two boards without claiming the uncertainty covers other manufacturing settings.
+Transition: Repeat over more board splits and training seeds, then compare equal-compute, noise-only, and rotation-only runs.
+Source: tables/board_generalization_model_comparison.csv and FINAL_QA_REPORT.md, same-split control comparison.
