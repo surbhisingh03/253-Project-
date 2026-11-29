@@ -74,9 +74,12 @@ $env:PCB_PERTURBATIONS = 'gaussian_noise,rotation'
 .\.venv\Scripts\python.exe src\evaluate_baseline.py
 .\.venv\Scripts\python.exe src\generate_perturbations.py
 .\.venv\Scripts\python.exe src\evaluate_perturbations.py
+.\.venv\Scripts\python.exe src\recall_uncertainty.py --stratify-by-board
 ```
 
 Run each command only after the previous one succeeds. The perturbation filter evaluates the two targeted families at all three existing levels; omit it to run all nine families. Generation replaces the output root's `data/perturbed`. The augmentation manifest records each copy and noise level and is hashed in the training environment record. Noise generation refuses to run again in the same output root; use a fresh root for another run. Training reuses existing weights, so a new experiment also needs a fresh root. Unset `PCB_SPLIT`, `PCB_ROTATION_DEGREES`, and `PCB_PERTURBATIONS` to return to the original defaults.
+
+The uncertainty script writes `results/recall_degradation_uncertainty.csv` under the output root. It estimates 95% percentile intervals for the paired change in pooled recall using 10,000 image-bootstrap samples with seed 253. Board stratification resamples within each fixed test board; it does not measure between-board or training-run uncertainty, and shared board structure can make intervals too narrow. Omit `--stratify-by-board` for an unstratified image bootstrap on an image-level split. See `FINAL_QA_REPORT.md` for the limitations and the completed board-held-out results.
 
 ## Dataset note
 

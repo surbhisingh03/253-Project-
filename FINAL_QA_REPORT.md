@@ -19,15 +19,19 @@ One deterministic noisy copy of each training image was generated at sigma 10 or
 
 The frozen checkpoint was evaluated on 120 held-out images with 606 boxes at confidence 0.25 and matching IoU 0.50:
 
-| Condition | Precision | Recall | mAP@0.5 |
-| --- | ---: | ---: | ---: |
-| Clean | 0.728 | 0.917 | 0.933 |
-| Gaussian noise, sigma 10 | 0.666 | 0.904 | 0.909 |
-| Gaussian noise, sigma 25 | 0.673 | 0.781 | 0.824 |
-| Gaussian noise, sigma 40 | 0.750 | 0.470 | 0.580 |
-| Rotation, 3 degrees | 0.872 | 0.936 | 0.950 |
-| Rotation, 7 degrees | 0.880 | 0.942 | 0.958 |
-| Rotation, 12 degrees | 0.851 | 0.921 | 0.939 |
+| Condition | Precision | Recall | mAP@0.5 | Recall change, pp (95% interval) |
+| --- | ---: | ---: | ---: | ---: |
+| Clean | 0.728 | 0.917 | 0.933 | Reference |
+| Gaussian noise, sigma 10 | 0.666 | 0.904 | 0.909 | -1.32 (-2.80 to 0.00) |
+| Gaussian noise, sigma 25 | 0.673 | 0.781 | 0.824 | -13.70 (-17.57 to -10.05) |
+| Gaussian noise, sigma 40 | 0.750 | 0.470 | 0.580 | -44.72 (-50.33 to -39.12) |
+| Rotation, 3 degrees | 0.872 | 0.936 | 0.950 | +1.82 (-0.17 to +3.95) |
+| Rotation, 7 degrees | 0.880 | 0.942 | 0.958 | +2.48 (+0.50 to +4.47) |
+| Rotation, 12 degrees | 0.851 | 0.921 | 0.939 | +0.33 (-1.98 to +2.64) |
+
+Change is perturbed minus clean pooled recall, in percentage points; a negative value means degradation. The 95% percentile intervals use 10,000 paired image-bootstrap replicates (seed 253): images are resampled with replacement **within each test board**, preserving each board's image count and pairing each clean image with its corresponding perturbed image. Each replicate recomputes recall from summed true positives and ground-truth counts, rather than averaging image recalls. The source values and intervals are in `tables/board_generalization_recall_uncertainty.csv`.
+
+These intervals are conditional on the two selected boards, this fixed checkpoint, split, perturbation realization and evaluation procedure. Images sharing a board are correlated, and within-board image resampling may understate uncertainty; it does not estimate variability across new boards, training runs, or independently sampled datasets. With only two test boards, the intervals must not be interpreted as population-wide confidence bounds. The table gives uncertainty for recall change only, not precision or mAP; simultaneous coverage across conditions is not guaranteed.
 
 Clean recall was 0.875 on board 11 and 0.960 on board 12. Clean missing-hole precision was 0.439 (100 true positives, 128 false positives), and mouse-bite recall was 0.820 (82 of 100 boxes found). Noise at sigma 40 still substantially reduced recall. These results suggest remaining robustness and false-alarm risks; the two held-out boards do not support broad population claims.
 
