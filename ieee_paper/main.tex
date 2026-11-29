@@ -26,6 +26,8 @@ Email: \{nirupamnarayana.maladi, surbhi.singh\}@sjsu.edu}
 
 \begin{abstract}
 A high score on clean printed-circuit-board (PCB) images does not by itself say whether an inspection model will still find defects when the image changes. This paper audits a documented Ultralytics YOLOv5u-s detector that was fine-tuned on the aligned half of the public HRIPCB dataset and then frozen. On 108 unmodified test images containing 477 defects, the operating point is precision 0.924, recall 0.897, and mAP@0.5 of 0.921. The same checkpoint is much less stable under two of the nine controlled conditions: Gaussian noise with standard deviation 25 lowers recall to 0.241, and a gray rectangle covering 55 percent of each defect-box side lowers recall to 0.036. A 12-degree rotation lowers recall to 0.672. Brightness, contrast, blur kernels up to 15 pixels, JPEG compression, illumination gradients, and mild scaling do not produce a comparable drop on these multi-megapixel images. Misses, rather than class swaps, are the dominant failure. The measurements are mapped to MITRE ATLAS techniques and to a NIST AI RMF control plan. The fine-tuned checkpoint is a research prototype, not a model observed in a factory.
+
+A separate Windows experiment holds out two board templates and uses noise and rotation augmentation. Its results cannot be directly attributed to augmentation without a same-split control.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -37,7 +39,7 @@ Automated optical inspection is used because small bare-board defects are tediou
 
 The research question is the one posed for this audit. How robust is an established PCB defect detector against controlled input perturbations, and what operational and security risks appear when those perturbations change performance? The concrete failures of interest are a missed defect, a changed class, a lower confidence, and a box that no longer sits on the defect.
 
-This paper treats that question as a governance audit. Section~\ref{sec:system} identifies the exact model and separates what is publicly documented, what this project trained, and what is only an assumed production setting. Section~\ref{sec:data} resolves a dataset inconsistency in the project proposal. Sections~\ref{sec:threat}--\ref{sec:results} report a frozen-detector experiment. Sections~\ref{sec:atlas}--\ref{sec:controls} turn the measurements into an ATLAS mapping and a control plan. Nothing in the experiment is a physical attack on a production line, and no result is reported unless the corresponding script wrote it to a CSV file.
+This paper treats that question as a governance audit. Section~\ref{sec:system} identifies the exact model and separates what is publicly documented, what this project trained, and what is only an assumed production setting. Section~\ref{sec:data} resolves a dataset inconsistency in the project proposal. Sections~\ref{sec:threat}--\ref{sec:results} report the original frozen-detector experiment. Sections~\ref{sec:windows} and \ref{sec:heldout} describe a separate Windows reproduction workflow and board-held-out experiment. Sections~\ref{sec:atlas}--\ref{sec:controls} turn the original measurements into an ATLAS mapping and a control plan. Nothing in the experiment is a physical attack on a production line, and no result is reported unless the corresponding script wrote it to a CSV file.
 
 \section{Background and Related Work}
 Huang, Wei, Zhang, and Liu released HRIPCB, a synthesized bare-board dataset of 1{,}386 images with six defect types, for detection, classification, and registration \cite{huang2020hripcb}. An earlier preprint by Huang and Wei describes the same collection \cite{huang2019arxiv}. The images come from ten template boards photographed with a 16-megapixel industrial camera and a 6--12\,mm lens under two diffuse ring lights. Defects were drawn in Photoshop. The dataset is therefore a public research stand-in for an automated optical inspection cell, not a record of a named factory deployment.
@@ -212,6 +214,47 @@ Confidence and IoU follow the misses. With misses scored as zero, mean confidenc
 
 The practical reading is narrower than ``the model is fragile to the factory.'' On this checkpoint and this test split, clean-image mAP@0.5 of 0.921 coexists with a large miss rate under strong noise, under a patch that hides the defect, and under a rotation the training recipe never showed the model. Global exposure and moderate JPEG compression are not, by themselves, the observed problem.
 
+\section{Windows Reproducibility Workflow}
+\label{sec:windows}
+The original fine-tuned checkpoint, its hash, and the dataset revision were not preserved. Therefore the original Apple M4 measurements above cannot be exactly regenerated from this checkout. The later workflow isolates generated outputs from those measurements, pins a dataset revision for future runs, allows explicit CUDA selection, and records the checkpoint hash, split-manifest hash, dependency inventory, device, and dataset status. This pin does not establish the revision used in the original experiment. Direct dependencies are pinned, while transitive dependencies are recorded rather than locked; random and software differences can still change a retrained result.
+
+The workflow was exercised on Windows using Python 3.13.5, PyTorch 2.8.0 with CUDA 12.8, and an NVIDIA GeForce RTX 4070. A small isolated training and inference smoke test succeeded before the separate experiment below. Setup and commands are documented in the repository README; training a new checkpoint is a new experiment, not recovery of the original model.
+
+\section{Board-Held-Out Robustness Experiment}
+\label{sec:heldout}
+\subsection{Split and Training}
+The original class-stratified image split places images associated with every board prefix in more than one split. For this follow-up, two-digit image filename prefixes were checked against the ten template filenames in \texttt{PCB\_USED} and grouped so that a template appears in only one split. With seed 253, templates 01, 04, 05, 06, 07, 08, and 10 form the training set; 09 is validation; and 11 and 12 are test. The resulting original-image counts are 513, 60, and 120 respectively, with all six classes present in each split. The test set contains 606 boxes.
+
+To explore robustness, one deterministic noisy copy of each training image was added using Gaussian standard deviation 10 or 25 in original-image pixel units, retaining the clean originals. Training also sampled rotations up to 12 degrees. These training augmentations did not touch validation or test images; validation selected the checkpoint, and test perturbations were generated only after training. A COCO-pretrained YOLOv5u-s was trained with batch size 8 and 30 epochs requested; early stopping ended training after 29 epochs, and the trainer selected epoch 19. This is a different checkpoint and split from the original audit. The pinned dataset revision and checkpoint, split, and augmentation-manifest hashes are recorded with the local run.
+
+\subsection{Results and Uncertainty}
+Table~\ref{tab:heldout} gives clean performance and the six tested noise and rotation conditions. The clean operating point gives 556 true positives, 208 false positives, and 50 false negatives: precision 0.728, recall 0.917, and mAP@0.5 0.933. Clean recall differs between test boards: 0.875 on 11 and 0.960 on 12. Missing-hole precision is 0.439 (100 true positives and 128 false positives), and mouse-bite recall is 0.820. Strong noise still reduces recall, while rotation conditions remain close to the clean recall in this run.
+
+\begin{table}[t]
+\caption{Held-out-board recall and paired uncertainty}
+\label{tab:heldout}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrr}
+\toprule
+Condition & Recall & Change (pp) & 95\% interval (pp) \\
+\midrule
+Clean & 0.917 & --- & --- \\
+Noise $\sigma=10$ & 0.904 & $-1.32$ & $[-2.80, 0.00]$ \\
+Noise $\sigma=25$ & 0.781 & $-13.70$ & $[-17.57, -10.05]$ \\
+Noise $\sigma=40$ & 0.470 & $-44.72$ & $[-50.33, -39.12]$ \\
+Rotation $3^\circ$ & 0.936 & $+1.82$ & $[-0.17, +3.95]$ \\
+Rotation $7^\circ$ & 0.942 & $+2.48$ & $[+0.50, +4.47]$ \\
+Rotation $12^\circ$ & 0.921 & $+0.33$ & $[-1.98, +2.64]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Change is perturbed minus clean pooled recall in percentage points; negative values mean degradation. Intervals are the 2.5th and 97.5th percentiles of 10{,}000 paired image-bootstrap replicates with seed 253. Within each test board, images are sampled with replacement while retaining its image count, and each clean image is paired with its corresponding perturbation. Recall is recomputed from pooled true-positive and ground-truth counts in each replicate. The estimates are in \texttt{tables/board\_generalization\_recall\_uncertainty.csv}.
+
+These intervals are conditional on the two test boards, the fixed checkpoint, split, perturbation realization, and evaluation procedure. Images sharing a board are correlated, so image resampling may understate uncertainty. The intervals do not capture variation across new boards, training runs, or independently sampled datasets, and do not provide simultaneous coverage across conditions. Only noise and rotation were evaluated in this follow-up. Since the original and new experiments differ in both split and augmentation, the results do not establish that augmentation improved generalization. That claim requires an unaugmented model trained and evaluated on the same board split; no such control was run.
+
 \section{MITRE ATLAS Threat Mapping}
 \label{sec:atlas}
 Technique names, identifiers, and descriptions are taken from ATLAS content 2026.10 \cite{mitre2026atlas}. Tactic placement is taken from the tactic lists in the distributed ATLAS matrix (version 5.6.0), whose identifiers still match the 2026.10 technique records. The 2026.10 technique objects used for the wording do not repeat that tactic array, so the tactic column is cited at that older matrix version. AML.T0076, ``Corrupt AI Model,'' is intentionally unused. In the 2026.10 text it means damaging a file so that a model scanner fails during deserialization. It is not the name for replacing a production checkpoint.
@@ -305,10 +348,12 @@ The images are synthesized research images \cite{huang2020hripcb}. They do not r
 The work used a public dataset, offline, on copies of the test images. It does not provide a procedure for hiding defects on a production line, for optimizing a physical patch, or for altering another organization's model. The gray rectangle is a laboratory probe. Using it, or the noise script, against a system the evaluator does not own would be outside this authorization.
 
 \section{Future Work}
-A next audit would add the rotated HRIPCB images only after the boxes are transformed with the published angles, test blur after letterboxing, and compare this checkpoint with an anchor-based YOLOv5s trained in the original repository \cite{jocher2020yolov5}. A physical trial needs a camera, a fixture, and permission from the line owner. It is not a substitute for the controls in Section~\ref{sec:controls}. Per-class noise augmentation is a model-hardening experiment worth running because missing holes and spurs did not fail together. That experiment is future work; it was not done here.
+A next audit would add the rotated HRIPCB images only after the boxes are transformed with the published angles, test blur after letterboxing, and compare this checkpoint with an anchor-based YOLOv5s trained in the original repository \cite{jocher2020yolov5}. A physical trial needs a camera, a fixture, and permission from the line owner. It is not a substitute for the controls in Section~\ref{sec:controls}. For the follow-up, train an unaugmented control on the same board split, repeat across more board splits and training seeds, and investigate per-class noise augmentation; the present follow-up did not use per-class noise augmentation.
 
 \section{Conclusion}
 The frozen YOLOv5u-s prototype finds 89.7 percent of the 477 defects on clean HRIPCB test images and reaches mAP@0.5 of 0.921. That benchmark does not survive strong additive noise, a gray cover on the defect, or a rotation of about 7 to 12 degrees. It does survive the tested brightness, contrast, illumination, JPEG, mild blur, and mild scale changes, with the caveat that aggressive scaling pushes defects out of the frame. Class swaps are uncommon. The governance implication is specific. An organization that auto-accepts boards from this class of detector needs a noise and geometry gate, a hold rule when the defect region is obstructed, per-class miss monitoring, signed weights, and a person on the low-confidence path. Clean accuracy is the starting measurement, not the release decision.
+
+The separate board-held-out run gives an initial view of two unseen templates, but its noise and rotation augmentation has not been compared with a same-split control. Its intervals describe only within-board image resampling, not population-wide generalization.
 
 \FloatBarrier
 \bibliographystyle{IEEEtran}

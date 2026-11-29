@@ -37,7 +37,7 @@ Clean recall was 0.875 on board 11 and 0.960 on board 12. Clean missing-hole pre
 
 Because both the split and augmentation differ from the original audit, these figures cannot establish that augmentation improved generalization. A controlled comparison needs a separately trained unaugmented model with the same board split and training budget, followed by the same frozen evaluation. No such control was trained in this experiment. Only the noise and rotation perturbation families were evaluated.
 
-The following checks are the historical 21 November 2026 review. The paper and slides describe the original run on disk. No metric in the paper was typed in ahead of the CSV that produced it.
+The following checks are the historical 21 November 2026 review of the original experiment. The paper now also includes separately labeled Windows follow-up sections; the slides still describe the original run. No metric in the paper was typed in ahead of the CSV that produced it.
 
 ## Proposal coverage
 
@@ -82,7 +82,7 @@ Every `\cite` key in `main.tex` is in `references.bib`. The compiled PDF has ref
 
 ## Paper layout
 
-The original `ieee_paper/final_paper.pdf` was 9 letter pages, compiled with Tectonic from `main.tex`. All nine original pages were rendered and read. The updated PDF was rebuilt and the changed pages were inspected as noted above.
+The original `ieee_paper/final_paper.pdf` was 9 letter pages, compiled with Tectonic from `main.tex`. All nine original pages were rendered and read. The Windows reproducibility update was rebuilt and its changed pages inspected as noted above. The later board-held-out update is a 10-page PDF; the newly added sections and table were inspected, not every page.
 
 Checked and acceptable:
 
