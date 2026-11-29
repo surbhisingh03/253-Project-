@@ -11,6 +11,28 @@ Windows validation on 28 November 2026:
 - A temporary two-image-per-split, one-epoch CUDA smoke test completed training and baseline inference. Its checkpoint hash and reuse were verified; these smoke-test measurements are not experimental results. Four focused reproducibility tests passed.
 - The updated nine-page paper was rebuilt; the changed limitation text on pages 2 and 8 was visually inspected. The complete Windows experiment, including the perturbation pipeline, has not been run.
 
+## Board-held-out robustness experiment, 28 November 2026
+
+This is a new Windows experiment, not a replacement for the paper's original results. The original image-level split places examples from every board prefix in multiple splits. Here the filename prefixes were checked against the ten `PCB_USED` template filenames and split by board: training 01, 04, 05, 06, 07, 08 and 10; validation 09; test 11 and 12. The splits contain 513, 60 and 120 original images respectively. Every split contains all six defect classes. This measures a particular held-out-template split, not necessarily generalization to different factories or all possible boards.
+
+One deterministic noisy copy of each training image was generated at sigma 10 or 25; the 513 original training images were retained. Training also sampled rotations up to 12 degrees. Validation and test contained only unaugmented originals during training. On the RTX 4070, training requested 30 epochs with batch size 8 and stopped early after 29 epochs; the trainer selected epoch 19 as its best checkpoint. The checkpoint SHA-256 is `d6f60da68a31efab50fc99abbc77ac02e364755f198791865c23c7898f817d5c`. The local run records the dataset revision, split, augmentation manifest and dependency inventory in `.local-run/board-generalization/`; the checkpoint and generated data are not committed.
+
+The frozen checkpoint was evaluated on 120 held-out images with 606 boxes at confidence 0.25 and matching IoU 0.50:
+
+| Condition | Precision | Recall | mAP@0.5 |
+| --- | ---: | ---: | ---: |
+| Clean | 0.728 | 0.917 | 0.933 |
+| Gaussian noise, sigma 10 | 0.666 | 0.904 | 0.909 |
+| Gaussian noise, sigma 25 | 0.673 | 0.781 | 0.824 |
+| Gaussian noise, sigma 40 | 0.750 | 0.470 | 0.580 |
+| Rotation, 3 degrees | 0.872 | 0.936 | 0.950 |
+| Rotation, 7 degrees | 0.880 | 0.942 | 0.958 |
+| Rotation, 12 degrees | 0.851 | 0.921 | 0.939 |
+
+Clean recall was 0.875 on board 11 and 0.960 on board 12. Clean missing-hole precision was 0.439 (100 true positives, 128 false positives), and mouse-bite recall was 0.820 (82 of 100 boxes found). Noise at sigma 40 still substantially reduced recall. These results suggest remaining robustness and false-alarm risks; the two held-out boards do not support broad population claims.
+
+Because both the split and augmentation differ from the original audit, these figures cannot establish that augmentation improved generalization. A controlled comparison needs a separately trained unaugmented model with the same board split and training budget, followed by the same frozen evaluation. No such control was trained in this experiment. Only the noise and rotation perturbation families were evaluated.
+
 The following checks are the historical 21 November 2026 review. The paper and slides describe the original run on disk. No metric in the paper was typed in ahead of the CSV that produced it.
 
 ## Proposal coverage

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import platform
 import shutil
@@ -103,6 +104,10 @@ def main() -> int:
 
     device = select_device()
     record = environment_record(device)
+    degrees = float(os.environ.get("PCB_ROTATION_DEGREES", "0"))
+    if not math.isfinite(degrees) or not 0 <= degrees <= 180:
+        raise ValueError("PCB_ROTATION_DEGREES must be a finite number between 0 and 180.")
+    record["rotation_degrees_requested"] = degrees
     best_link = RESULTS / "best.pt"
     run_dir = RUNS / "pcb_yolov5su"
     weights = run_dir / "weights" / "best.pt"
@@ -129,6 +134,7 @@ def main() -> int:
             plots=True,
             val=True,
             verbose=True,
+            degrees=degrees,
         )
         produced = Path(model.trainer.best) if getattr(model, "trainer", None) else weights
         if not produced.exists():
@@ -147,6 +153,10 @@ def main() -> int:
     record["batch_used_for_training"] = None if reused else batch
     split_manifest = RESULTS / "split_manifest.csv"
     record["split_manifest_sha256"] = sha256_file(split_manifest) if split_manifest.exists() else None
+    noise_manifest = RESULTS / "noise_augmentation.csv"
+    record["noise_augmentation_manifest_sha256"] = (
+        sha256_file(noise_manifest) if noise_manifest.exists() else None
+    )
     dataset_dir = RAW / "PCB-DATASET"
     if (dataset_dir / ".git").exists():
         record["dataset_revision"] = subprocess.run(

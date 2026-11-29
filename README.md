@@ -55,6 +55,29 @@ The training script reuses an existing `runs/pcb_yolov5su/weights/best.pt`; othe
 
 The paper and presentation contain text and numbers from the original experiment. They are **not** automatically updated for a Windows run; do not rebuild them as though they describe new results. Update the narrative and verify all figures and tables before publishing a new report. The Windows dependency file pins direct dependencies, but transitive versions can change; archive the environment record for an exact inventory.
 
+## Board-held-out robustness experiment
+
+The original random split puts examples from each board template in multiple splits. The optional experiment below instead groups images by their filename's two-digit board prefix, checked against `PCB_USED` template filenames. It holds entire templates out of training and validation. With seed 253 and the pinned dataset, training uses seven templates, validation one, and test two; this is one split, not evidence of performance on all unseen boards.
+
+Use a **fresh** output root. Before training, one deterministic Gaussian-noise copy (sigma 10 or 25, in original-image pixel units) is made for every training image; validation and test images are untouched. Training also samples rotations up to 12 degrees. This changes both the split and augmentation, so its metrics cannot establish an improvement over the original random-split experiment. A fair augmentation comparison requires a separately trained unaugmented model on the same board split.
+
+```powershell
+$env:PCB_AUDIT_OUTPUT_ROOT = Join-Path (Get-Location) '.local-run\board-generalization'
+$env:PCB_SPLIT = 'board'
+$env:PCB_DEVICE = 'cuda'
+$env:PCB_ROTATION_DEGREES = '12'
+$env:PCB_PERTURBATIONS = 'gaussian_noise,rotation'
+.\.venv\Scripts\python.exe src\download_dataset.py
+.\.venv\Scripts\python.exe src\prepare_dataset.py
+.\.venv\Scripts\python.exe src\augment_training_noise.py
+.\.venv\Scripts\python.exe src\train_or_load_model.py
+.\.venv\Scripts\python.exe src\evaluate_baseline.py
+.\.venv\Scripts\python.exe src\generate_perturbations.py
+.\.venv\Scripts\python.exe src\evaluate_perturbations.py
+```
+
+Run each command only after the previous one succeeds. The perturbation filter evaluates the two targeted families at all three existing levels; omit it to run all nine families. Generation replaces the output root's `data/perturbed`. The augmentation manifest records each copy and noise level and is hashed in the training environment record. Noise generation refuses to run again in the same output root; use a fresh root for another run. Training reuses existing weights, so a new experiment also needs a fresh root. Unset `PCB_SPLIT`, `PCB_ROTATION_DEGREES`, and `PCB_PERTURBATIONS` to return to the original defaults.
+
 ## Dataset note
 
 HRIPCB and DeepPCB are different collections. This audit uses the aligned HRIPCB half: 693 images and 2,953 boxes, matching Table 1 of Huang, Wei, Zhang, and Liu, *The Journal of Engineering*, 2020, DOI 10.1049/joe.2019.1183. The rotated half is excluded because this checkout has angle files rather than transformed boxes. Details are in `data/README.md` and `research/literature_review.md`.

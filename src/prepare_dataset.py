@@ -10,7 +10,9 @@ is generated.
 from __future__ import annotations
 
 import json
+import os
 import random
+import re
 import shutil
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
@@ -150,6 +152,35 @@ def stratified_split(records: list[dict]) -> dict[str, str]:
     return assignment
 
 
+def board_split(records: list[dict], template_ids: set[str]) -> dict[str, str]:
+    groups: dict[str, list[str]] = defaultdict(list)
+    for rec in records:
+        match = re.match(r"^(\d{2})_", rec["image_path"].stem)
+        if match is None or match.group(1) not in template_ids:
+            raise ValueError(f"Unknown board template for {rec['image_path']}")
+        groups[match.group(1)].append(rec["image_id"])
+    boards = sorted(groups)
+    if len(boards) < 3:
+        raise ValueError("Board-held-out splitting requires at least three board templates.")
+    random.Random(SEED).shuffle(boards)
+    n_train = min(max(1, int(len(boards) * TRAIN_RATIO)), len(boards) - 2)
+    n_val = min(max(1, int(len(boards) * VAL_RATIO)), len(boards) - n_train - 1)
+    split_by_board = {
+        board: split
+        for split, selected in (
+            ("train", boards[:n_train]),
+            ("val", boards[n_train : n_train + n_val]),
+            ("test", boards[n_train + n_val :]),
+        )
+        for board in selected
+    }
+    return {
+        image_id: split_by_board[board]
+        for board, image_ids in groups.items()
+        for image_id in image_ids
+    }
+
+
 def main() -> int:
     dataset_root = None
     for base in [RAW / "PCB-DATASET", RAW]:
@@ -227,7 +258,17 @@ def main() -> int:
             }
         )
 
-    assignment = stratified_split(records)
+    split_mode = os.environ.get("PCB_SPLIT", "stratified")
+    if split_mode == "stratified":
+        assignment = stratified_split(records)
+    elif split_mode == "board":
+        templates = dataset_root / "PCB_USED"
+        template_ids = {path.stem for path in templates.iterdir() if path.is_file()}
+        assignment = board_split(records, template_ids)
+    else:
+        raise ValueError(f"Unsupported PCB_SPLIT: {split_mode}")
+    if (RESULTS / "noise_augmentation.csv").exists():
+        raise SystemExit("This output root contains a noise augmentation manifest. Use a fresh output root.")
     if YOLO_DIR.exists():
         shutil.rmtree(YOLO_DIR)
     for split in ("train", "val", "test"):
@@ -275,6 +316,8 @@ def main() -> int:
                 "source_image": str(rec["image_path"].relative_to(RAW)),
             }
         )
+        if split_mode == "board":
+            manifest_rows[-1]["board_id"] = rec["image_path"].stem.split("_", 1)[0]
 
     manifest = pd.DataFrame(manifest_rows)
     boxes = pd.DataFrame(box_rows)
@@ -336,6 +379,7 @@ def main() -> int:
         "class_box_counts": boxes["class_name"].value_counts().to_dict(),
         "rotated_image_files_excluded": rotated_images,
         "seed": SEED,
+        "split_mode": split_mode,
         "ratios": {"train": TRAIN_RATIO, "val": VAL_RATIO, "test": TEST_RATIO},
         "note": (
             "Detection experiments use only images that have VOC bounding boxes. "

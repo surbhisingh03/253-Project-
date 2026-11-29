@@ -9,6 +9,7 @@ that remains in the annotation. Original test images are never modified.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import cv2
@@ -30,6 +31,17 @@ SPECS = [
     ("illumination", [0.25, 0.45, 0.65], "gradient_strength"),
     ("localized_occlusion", [0.30, 0.55, 0.80], "box_side_fraction"),
 ]
+
+
+def selected_specs() -> list[tuple]:
+    requested = os.environ.get("PCB_PERTURBATIONS")
+    if requested is None:
+        return SPECS
+    names = {name.strip() for name in requested.split(",") if name.strip()}
+    available = {name for name, _, _ in SPECS}
+    if not names or names - available:
+        raise ValueError(f"Invalid PCB_PERTURBATIONS: {requested}")
+    return [spec for spec in SPECS if spec[0] in names]
 
 
 def read_bgr(path: Path) -> np.ndarray:
@@ -169,6 +181,7 @@ def write_labels(path: Path, boxes: list[dict], width: int, height: int) -> None
 
 
 def main() -> int:
+    specs = selected_specs()
     image_dir = YOLO_DIR / "images" / "test"
     label_dir = YOLO_DIR / "labels" / "test"
     images = sorted(image_dir.glob("*.jpg"))
@@ -185,7 +198,7 @@ def main() -> int:
             width, height = image.size
         boxes = load_yolo_labels(label_dir / f"{image_path.stem}.txt", width, height)
         original = read_bgr(image_path)
-        for family, levels, unit in SPECS:
+        for family, levels, unit in specs:
             for level_index, intensity in enumerate(levels, start=1):
                 folder = PERTURBED / family / f"level{level_index}"
                 (folder / "images").mkdir(parents=True, exist_ok=True)
@@ -212,7 +225,8 @@ def main() -> int:
                 else:
                     raise ValueError(family)
                 out_image = folder / "images" / image_path.name
-                cv2.imwrite(str(out_image), perturbed)
+                if not cv2.imwrite(str(out_image), perturbed):
+                    raise OSError(f"Could not write {out_image}")
                 write_labels(folder / "labels" / f"{image_path.stem}.txt", changed_boxes, width, height)
                 catalog.append(
                     {
@@ -231,7 +245,7 @@ def main() -> int:
     summary = {
         "n_source_images": len(images),
         "n_perturbed_images": int(len(frame)),
-        "families": [row[0] for row in SPECS],
+        "families": [row[0] for row in specs],
         "note": "Generated only from the held-out test split. Training images were not perturbed.",
     }
     (RESULTS / "perturbation_summary.json").write_text(json.dumps(summary, indent=2))

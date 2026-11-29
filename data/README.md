@@ -15,6 +15,8 @@ The journal paper states that HRIPCB has 1,386 images: 693 aligned defect images
 
 `prepare_dataset.py` writes a YOLO split under `data/yolo/` with seed 253 and a 70/15/15 stratified split. Perturbed test images are written under `data/perturbed/` and are never added to the training split. Set `PCB_AUDIT_OUTPUT_ROOT` as described in the project README to keep these generated directories separate from the original results.
 
+The optional `PCB_SPLIT=board` mode groups aligned images by the two-digit filename prefix matching `PCB_USED` template names, keeping each board in only one split. The requested ratios apply to board counts, not image counts. See the project README for the separate train-only noise and rotation experiment.
+
 ## Provenance
 
 - Journal: Huang, Wei, Zhang, and Liu, DOI 10.1049/joe.2019.1183.
